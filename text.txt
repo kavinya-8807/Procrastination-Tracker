@@ -1,5 +1,0 @@
-
-1|College|Complete Java assignment|2026-13-30|Pending|0|Java
-2|Personal|Exercise regularly|2026-4-01|Done|3|Fitness
-3|College|Prepare OS notes|2026-14-03|Pending|0|Operating Systems
-4|Personal|Read a book|2026-14-05|Done|9|Personal Development
