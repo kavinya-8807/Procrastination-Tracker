@@ -136,6 +136,40 @@ public:
     }
 };
 
+// ---------------- INPUT VALIDATION ----------------
+
+int readInt(string message) {
+    string line;
+    int value;
+    char extra;
+
+    while (true) {
+        cout << message;
+        getline(cin, line);
+
+        stringstream ss(line);
+
+        if (ss >> value && !(ss >> extra))
+            return value;
+
+        cout << "Invalid input. Please enter a number.\n";
+    }
+}
+
+string readText(string message) {
+    string value;
+
+    while (true) {
+        cout << message;
+        getline(cin, value);
+
+        if (!value.empty() && value.find('|') == string::npos)
+            return value;
+
+        cout << "Enter valid text without using |.\n";
+    }
+}
+
 // ---------------- FILE HANDLING ----------------
 
 class FileHandler {
@@ -174,7 +208,8 @@ public:
         Task* allTasks[],
         int& cCount,
         int& pCount,
-        int& total
+        int& total,
+        int& nextId
     ) {
         ifstream file(filename.c_str());
 
@@ -204,7 +239,6 @@ public:
             getline(ss, extra);
 
             int id, days;
-
             stringstream idStream(idStr);
             stringstream daysStream(daysStr);
 
@@ -212,7 +246,8 @@ public:
                 continue;
 
             if (id <= 0 || days < 0 ||
-                (status != "Pending" && status != "Done"))
+                (status != "Pending" && status != "Done") ||
+                title.empty() || deadline.empty() || extra.empty())
                 continue;
 
             if (type == "College") {
@@ -225,9 +260,7 @@ public:
                 cTasks[cCount].restoreStatus(status, days);
 
                 allTasks[total++] = &cTasks[cCount++];
-                loaded++;
             }
-
             else if (type == "Personal") {
                 if (pCount >= 20 || total >= 40)
                     continue;
@@ -238,8 +271,15 @@ public:
                 pTasks[pCount].restoreStatus(status, days);
 
                 allTasks[total++] = &pTasks[pCount++];
-                loaded++;
             }
+            else {
+                continue;
+            }
+
+            if (id >= nextId)
+                nextId = id + 1;
+
+            loaded++;
         }
 
         file.close();
@@ -267,7 +307,9 @@ public:
     }
 
     static void showSummary(Task* tasks[], int count) {
-        int done = 0, pending = 0, totalDays = 0;
+        int done = 0;
+        int pending = 0;
+        int totalDays = 0;
 
         for (int i = 0; i < count; i++) {
             if (tasks[i]->getStatus() == "Done") {
@@ -301,43 +343,36 @@ public:
         }
     }
 
-    static void markDone(Task* tasks[], int count) {
-        int id, days;
-
-        cout << "Enter task ID to complete: ";
-
-        if (!(cin >> id)) {
-            cout << "Invalid task ID.\n";
-            cin.clear();
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            return;
-        }
+    static bool markDone(Task* tasks[], int count) {
+        int id = readInt("Enter task ID to complete: ");
 
         for (int i = 0; i < count; i++) {
             if (tasks[i]->getId() == id) {
 
                 if (tasks[i]->getStatus() == "Done") {
                     cout << "Task is already completed.\n";
-                    return;
+                    return false;
                 }
 
-                cout << "How many days did it take? ";
+                int days;
 
-                if (!(cin >> days) || days < 0) {
-                    cout << "Invalid number of days.\n";
-                    cin.clear();
-                    cin.ignore(numeric_limits<streamsize>::max(), '\n');
-                    return;
-                }
+                do {
+                    days = readInt("How many days did it take? ");
+
+                    if (days < 0)
+                        cout << "Days cannot be negative.\n";
+
+                } while (days < 0);
 
                 tasks[i]->markDone(days);
 
                 cout << "Task updated successfully.\n";
-                return;
+                return true;
             }
         }
 
         cout << "Task not found.\n";
+        return false;
     }
 };
 
@@ -355,19 +390,19 @@ int main() {
     int cCount = 0;
     int pCount = 0;
     int total = 0;
-
-    int choice;
+    int nextId = 1;
 
     FileHandler file("tasks.txt");
 
     cout << "\n===== PROCRASTINATION TRACKER =====\n";
 
-    // Automatically load previously saved tasks
+    // Load previously saved tasks
     file.load(cTasks, pTasks, allTasks,
-              cCount, pCount, total);
+              cCount, pCount, total, nextId);
+
+    int choice;
 
     do {
-
         cout << "\n========== MENU ==========\n";
         cout << "1. Add College Task\n";
         cout << "2. Add Personal Task\n";
@@ -375,17 +410,9 @@ int main() {
         cout << "4. Mark Task Done\n";
         cout << "5. Show Summary\n";
         cout << "6. Save Tasks\n";
-        cout << "7. Load Tasks Again\n";
         cout << "0. Exit\n";
 
-        cout << "Enter choice: ";
-
-        if (!(cin >> choice)) {
-            cout << "Invalid input. Enter a number.\n";
-            cin.clear();
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-            continue;
-        }
+        choice = readInt("Enter choice: ");
 
         if (choice == 1) {
 
@@ -396,31 +423,17 @@ int main() {
 
             string title, deadline, subject;
 
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
-            cout << "Title: ";
-            getline(cin, title);
-
-            cout << "Subject: ";
-            getline(cin, subject);
-
-            cout << "Deadline (YYYY-MM-DD): ";
-            getline(cin, deadline);
-
-            if (title.empty() || subject.empty() || deadline.empty()
-                || title.find('|') != string::npos
-                || subject.find('|') != string::npos
-                || deadline.find('|') != string::npos) {
-                cout << "Invalid or empty details. Use non-empty values without |.\n";
-                continue;
-            }
+            title = readText("Title: ");
+            subject = readText("Subject: ");
+            deadline = readText("Deadline (YYYY-MM-DD): ");
 
             cTasks[cCount] =
-                CollegeTask(total + 1, title, deadline, subject);
+                CollegeTask(nextId++, title, deadline, subject);
 
             allTasks[total++] = &cTasks[cCount++];
 
             cout << "College task added successfully.\n";
+            file.save(allTasks, total);
         }
 
         else if (choice == 2) {
@@ -432,31 +445,17 @@ int main() {
 
             string title, deadline, category;
 
-            cin.ignore(numeric_limits<streamsize>::max(), '\n');
-
-            cout << "Title: ";
-            getline(cin, title);
-
-            cout << "Category: ";
-            getline(cin, category);
-
-            cout << "Deadline (YYYY-MM-DD): ";
-            getline(cin, deadline);
-
-            if (title.empty() || category.empty() || deadline.empty()
-                || title.find('|') != string::npos
-                || category.find('|') != string::npos
-                || deadline.find('|') != string::npos) {
-                cout << "Invalid or empty details. Use non-empty values without |.\n";
-                continue;
-            }
+            title = readText("Title: ");
+            category = readText("Category: ");
+            deadline = readText("Deadline (YYYY-MM-DD): ");
 
             pTasks[pCount] =
-                PersonalTask(total + 1, title, deadline, category);
+                PersonalTask(nextId++, title, deadline, category);
 
             allTasks[total++] = &pTasks[pCount++];
 
             cout << "Personal task added successfully.\n";
+            file.save(allTasks, total);
         }
 
         else if (choice == 3) {
@@ -464,7 +463,8 @@ int main() {
         }
 
         else if (choice == 4) {
-            Report::markDone(allTasks, total);
+            if (Report::markDone(allTasks, total))
+                file.save(allTasks, total);
         }
 
         else if (choice == 5) {
@@ -473,12 +473,6 @@ int main() {
 
         else if (choice == 6) {
             file.save(allTasks, total);
-        }
-
-        else if (choice == 7) {
-            cout << "Tasks already loaded at startup.\n";
-            cout << "Loading again will add duplicate records, "
-                 << "so restart the program to reload.\n";
         }
 
         else if (choice == 0) {
