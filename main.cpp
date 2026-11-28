@@ -6,7 +6,7 @@
 #include <limits>
 using namespace std;
 
-// ---------------- BASE CLASS ----------------
+//---------------- BASE CLASS ----------------
 
 class Task {
 protected:
